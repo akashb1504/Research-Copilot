@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+
+.env
+
+.git
+.gitignore
+
+venv/
+.venv/
+
+tests/
+
+.idea/
+.vscode/
+
+*.db

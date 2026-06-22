@@ -30,11 +30,5 @@ class ResearchState:
     revised_report: str = ""
 
     metadata: dict = field(default_factory=dict)
-   
+
     source_urls: list = field(default_factory=list)
-
-    s3_report_key: str = ""
-
-    s3_revised_report_key: str = ""
-
-    

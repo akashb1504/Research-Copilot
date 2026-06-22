@@ -1,6 +1,3 @@
-from groq.types.audio import transcription_create_params
-from groq.types.audio import transcription_create_params
-from groq.types.audio import transcription_create_params
 from agents.planner_agent import planner_chain
 from agents.reader_agent import build_reader_agent
 from agents.verifier_agent import verifier_chain
@@ -21,8 +18,6 @@ from tenacity import (
     retry_if_exception_type,
 )
 from groq import RateLimitError
-from services.s3_service import upload_text
-from services.dynamodb_service import save_session
 
 
 def _is_rate_limit(exc: Exception) -> bool:
@@ -70,7 +65,7 @@ def run_research_pipeline(topic: str) -> ResearchState:
 
     for item in state.plan[:3]:
         print(item)
-        
+
     # ============================================================
     # STEP 2 - SEARCH AGENT
     # ============================================================
@@ -105,7 +100,7 @@ def run_research_pipeline(topic: str) -> ResearchState:
                 "topic": topic,
                 "question": clean_question
             })
-            
+
             result_text = result
 
             print("\nSEARCH TOOL OUTPUT")
@@ -116,7 +111,8 @@ def run_research_pipeline(topic: str) -> ResearchState:
             search_results.append(result_text)
 
             urls = re.findall(
-                r"https?://[^\s`)>\"']+", result_text)
+                r"https?://[^\s`>\"']+", result_text
+            )
 
             print(f"Found {len(urls)} URLs")
 
@@ -233,7 +229,6 @@ def run_research_pipeline(topic: str) -> ResearchState:
 
             print(f"Failed scraping {url}: {e}")
 
-
     # ============================================================
     # STEP 3B - READER AGENT
     # ============================================================
@@ -298,7 +293,6 @@ CONTENT: {source['content'][:3000]}"""
         )
 
     verification_sources_text = "\n\n".join(verification_input)
-        
 
     if not state.source_documents:
 
@@ -448,60 +442,6 @@ Instructions:
     })
 
     print("Revision completed.")
-
-    print("\nUploading artifacts to S3...")
-
-    report_key = (
-        f"reports/"
-        f"{state.session_id}/"
-        f"report.md"
-    )
-
-    revised_key = (
-        f"revised/"
-        f"{state.session_id}/"
-        f"revised_report.md"
-    )
-
-    sources_key = (
-        f"sources/"
-        f"{state.session_id}/"
-        f"sources.json"
-    )
-    import json
-
-    upload_text(
-        state.report,
-        report_key
-    )
-
-    upload_text(
-        state.revised_report,
-        revised_key
-    )
-
-    upload_text(
-        json.dumps(
-            state.source_documents,
-            indent=2
-        ),
-        sources_key
-    )
-
-    print("S3 upload completed.")
-
-    print("Saving metadata to DynamoDB...")
-
-    save_session(
-        session_id=state.session_id,
-        topic=state.topic,
-        plan=state.plan,
-        source_urls=state.source_urls,
-        report_key=report_key,
-        revised_report_key=revised_key
-    )
-
-    print("DynamoDB save completed.")
 
     return state
 

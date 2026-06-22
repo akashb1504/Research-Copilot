@@ -306,10 +306,7 @@ with st.sidebar:
 st.markdown("""
 <div style='padding: 2rem 0 1rem 0;'>
     <div class='hero-title'>AI Research Copilot</div>
-    <div class='hero-subtitle'>
-        A 7-agent LangChain pipeline that plans, searches, verifies and writes
-        research reports — powered by Groq Llama 3.3 70B.
-    </div>
+    <div class='hero-subtitle'>— powered by Groq Llama 3.3 70B.</div>
 </div>
 """, unsafe_allow_html=True)
 
@@ -347,13 +344,14 @@ st.markdown("""
 # ── Pipeline runner ───────────────────────────────────────────────────────────
 
 def run_pipeline_with_ui(topic: str):
-    """Run the research pipeline and render each stage result live."""
+    """Run the research pipeline and render live status, then return state.
 
-    # Import here so Streamlit can cache imports at top-level
-    from pipeline.research_pipeline import (
-        run_research_pipeline,
-        _invoke_with_retry,
-    )
+    During the run only a progress bar + status label are shown.
+    All intermediate details (plan, sources, verified facts, critic feedback)
+    are stored on the returned state object and displayed AFTER the report.
+    """
+
+    from pipeline.research_pipeline import _invoke_with_retry
     from agents.planner_agent import planner_chain
     from agents.reader_agent import build_reader_agent
     from agents.verifier_agent import verifier_chain
@@ -381,22 +379,13 @@ def run_pipeline_with_ui(topic: str):
 
     progress.progress(15)
 
-    st.markdown("---")
-    st.markdown("### 🗺️ Research Plan")
-    st.markdown(
-        "<div class='result-panel'>"
-        + "".join(f"<div style='margin:0.4rem 0; color:rgba(255,255,255,0.85);'>{item}</div>" for item in state.plan)
-        + "</div>",
-        unsafe_allow_html=True,
-    )
-
     # ── Stage 2: Search ───────────────────────────────────────────────────────
 
     st.session_state["current_stage"] = 2
     status.markdown("🔍 **Search Agent** — finding sources…")
     progress.progress(20)
 
-    search_agent  = build_search_agent()
+    search_agent   = build_search_agent()
     search_results = []
 
     for item in state.plan[:3]:
@@ -410,22 +399,13 @@ def run_pipeline_with_ui(topic: str):
             pass
 
     state.search_results = "\n\n".join(search_results)
-    state.source_urls = list(dict.fromkeys(state.source_urls))
+    state.source_urls    = list(dict.fromkeys(state.source_urls))
 
     progress.progress(30)
 
-    with st.expander("🔍 Search Results", expanded=False):
-        st.text(state.search_results[:3000] + ("…" if len(state.search_results) > 3000 else ""))
-
-    st.markdown("**Discovered Sources**")
-    st.markdown(
-        "<div class='result-panel'>"
-        + "".join(f"<div class='source-url'>🔗 {u}</div>" for u in state.source_urls[:10])
-        + "</div>",
-        unsafe_allow_html=True,
-    )
-
     if not state.source_urls:
+        progress.empty()
+        status.empty()
         st.error("No sources found. Try a more specific topic.")
         return state
 
@@ -436,9 +416,9 @@ def run_pipeline_with_ui(topic: str):
     progress.progress(35)
 
     scraped_sources = []
-    scrape_status = st.empty()
+    scrape_status   = st.empty()
 
-    preferred = [".gov",".edu","nih.gov","nature.com","arxiv.org","ieee.org","springer.com","ibm.com","microsoft.com","google.com"]
+    preferred  = [".gov",".edu","nih.gov","nature.com","arxiv.org","ieee.org","springer.com","ibm.com","microsoft.com","google.com"]
     pref_urls  = [u for u in state.source_urls if any(d in u.lower() for d in preferred)]
     other_urls = [u for u in state.source_urls if u not in pref_urls]
     state.source_urls = pref_urls + other_urls
@@ -467,7 +447,7 @@ def run_pipeline_with_ui(topic: str):
         reader_agent  = build_reader_agent()
         reader_result = reader_agent({
             "topic": topic,
-            "plan": "\n".join(state.plan),
+            "plan":  "\n".join(state.plan),
             "sources": "\n\n".join(scraped_sources)[:5000],
         })
         state.scraped_content = reader_result
@@ -476,20 +456,9 @@ def run_pipeline_with_ui(topic: str):
 
     progress.progress(50)
 
-    st.markdown("### 📄 Source Summaries")
-    cols = st.columns(min(len(state.source_documents), 3))
-    for i, doc in enumerate(state.source_documents):
-        with cols[i % len(cols)]:
-            st.markdown(
-                f"<div class='result-panel'>"
-                f"<div class='panel-header'>Source {doc['source_id']}</div>"
-                f"<div style='font-size:0.78rem; color:#60a5fa; word-break:break-all; margin-bottom:0.5rem;'>{doc['url'][:60]}…</div>"
-                f"<div style='font-size:0.82rem; color:rgba(255,255,255,0.7);'>{doc['content'][:200]}…</div>"
-                f"</div>",
-                unsafe_allow_html=True,
-            )
-
     if not state.source_documents:
+        progress.empty()
+        status.empty()
         st.error("No valid sources could be scraped.")
         return state
 
@@ -505,20 +474,13 @@ def run_pipeline_with_ui(topic: str):
     )
     time.sleep(12)
     ver_result = _invoke_with_retry(verifier_chain, {
-        "sources": ver_input[:4000],
+        "sources":  ver_input[:4000],
         "research": state.scraped_content[:2000],
     })
     state.verified_facts.append(ver_result)
     state.verified_research = ver_result
 
     progress.progress(65)
-
-    st.markdown("### ✅ Verified Facts")
-    with st.expander("View verification results", expanded=True):
-        st.markdown(
-            f"<div class='result-panel' style='white-space:pre-wrap;font-size:0.88rem;'>{ver_result}</div>",
-            unsafe_allow_html=True,
-        )
 
     # ── Stage 5: Writer ───────────────────────────────────────────────────────
 
@@ -556,13 +518,6 @@ def run_pipeline_with_ui(topic: str):
 
     progress.progress(88)
 
-    st.markdown("### 🎯 Critic Feedback")
-    with st.expander("View critic evaluation", expanded=False):
-        st.markdown(
-            f"<div class='result-panel' style='white-space:pre-wrap;font-size:0.88rem;'>{state.feedback}</div>",
-            unsafe_allow_html=True,
-        )
-
     # ── Stage 7: Revision ─────────────────────────────────────────────────────
 
     st.session_state["current_stage"] = 7
@@ -570,8 +525,8 @@ def run_pipeline_with_ui(topic: str):
 
     time.sleep(12)
     state.revised_report = _invoke_with_retry(revision_chain, {
-        "report":    state.report[:4000],
-        "feedback":  state.feedback[:1500],
+        "report":   state.report[:4000],
+        "feedback": state.feedback[:1500],
     })
 
     progress.progress(100)
@@ -584,11 +539,11 @@ def run_pipeline_with_ui(topic: str):
 # ── Results display ───────────────────────────────────────────────────────────
 
 def display_results(state):
-    """Render the final report and metrics."""
+    """Render final report first, then pipeline details in a collapsed section."""
 
     st.markdown("---")
 
-    # Metrics
+    # ── Metrics row ───────────────────────────────────────────────────────────
     n_sources  = len(state.source_documents)
     n_plan     = len(state.plan)
     n_verified = len(state.verified_facts)
@@ -615,14 +570,14 @@ def display_results(state):
     </div>
     """, unsafe_allow_html=True)
 
-    # Final report
+    # ── FINAL REPORT (shown first) ────────────────────────────────────────────
     st.markdown("### 📑 Final Research Report")
     st.markdown(
         f"<div class='result-panel' style='white-space:pre-wrap; font-size:0.9rem; line-height:1.7;'>{state.revised_report}</div>",
         unsafe_allow_html=True,
     )
 
-    # Download buttons
+    # ── Download buttons ──────────────────────────────────────────────────────
     st.markdown("### 📥 Download Report")
     col1, col2 = st.columns(2)
 
@@ -650,6 +605,57 @@ def display_results(state):
             data=full_export,
             file_name=f"research_full_{state.topic.replace(' ', '_')[:30]}.md",
             mime="text/markdown",
+        )
+
+    # ── PIPELINE DETAILS (collapsed, shown after report) ──────────────────────
+    st.markdown("---")
+    with st.expander("🔬 View Pipeline Details", expanded=False):
+
+        # Research Plan
+        st.markdown("#### 🗺️ Research Plan")
+        st.markdown(
+            "<div class='result-panel'>"
+            + "".join(f"<div style='margin:0.4rem 0; color:rgba(255,255,255,0.85);'>{item}</div>" for item in state.plan)
+            + "</div>",
+            unsafe_allow_html=True,
+        )
+
+        # Discovered Sources
+        st.markdown("#### 🔗 Discovered Sources")
+        st.markdown(
+            "<div class='result-panel'>"
+            + "".join(f"<div class='source-url'>🔗 {u}</div>" for u in state.source_urls[:10])
+            + "</div>",
+            unsafe_allow_html=True,
+        )
+
+        # Source Summaries
+        if state.source_documents:
+            st.markdown("#### 📄 Source Summaries")
+            cols = st.columns(min(len(state.source_documents), 3))
+            for i, doc in enumerate(state.source_documents):
+                with cols[i % len(cols)]:
+                    st.markdown(
+                        f"<div class='result-panel'>"
+                        f"<div class='panel-header'>Source {doc['source_id']}</div>"
+                        f"<div style='font-size:0.78rem; color:#60a5fa; word-break:break-all; margin-bottom:0.5rem;'>{doc['url'][:60]}…</div>"
+                        f"<div style='font-size:0.82rem; color:rgba(255,255,255,0.7);'>{doc['content'][:200]}…</div>"
+                        f"</div>",
+                        unsafe_allow_html=True,
+                    )
+
+        # Verified Facts
+        st.markdown("#### ✅ Verified Facts")
+        st.markdown(
+            f"<div class='result-panel' style='white-space:pre-wrap;font-size:0.88rem;'>{state.verified_research}</div>",
+            unsafe_allow_html=True,
+        )
+
+        # Critic Feedback
+        st.markdown("#### 🎯 Critic Feedback")
+        st.markdown(
+            f"<div class='result-panel' style='white-space:pre-wrap;font-size:0.88rem;'>{state.feedback}</div>",
+            unsafe_allow_html=True,
         )
 
 

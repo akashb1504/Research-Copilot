@@ -1,9 +1,24 @@
 # 🔬 Research Copilot
 
-> A production-quality, 7-agent AI research assistant built with LangChain and Groq Llama 3.3 70B.
-> Deployed on Streamlit Cloud — free, live, and accessible from any browser.
+[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://research-copilot-9f8z5nrkxaohvdbsbx43m4.streamlit.app/)
 
-[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://your-app.streamlit.app)
+> **Live demo:** https://research-copilot-9f8z5nrkxaohvdbsbx43m4.streamlit.app/
+
+---
+
+## 📖 How It Works
+
+Enter any research topic and Research Copilot automatically runs a 7-agent AI pipeline:
+
+1. **Planner** breaks your topic into focused research questions
+2. **Search Agent** queries DuckDuckGo for each question and collects source URLs
+3. **Reader Agent** scrapes the top sources and extracts clean content
+4. **Verifier Agent** cross-validates facts across sources and assigns confidence levels
+5. **Writer Agent** generates a structured report with citations using Llama 3.3 70B
+6. **Critic Agent** evaluates report quality and identifies gaps
+7. **Revision Agent** improves the report using the critic's feedback
+
+The final report is available to read in-app and download as Markdown — all in one click.
 
 ---
 
@@ -11,11 +26,6 @@
 
 Research Copilot takes any topic and runs a full multi-agent pipeline to produce a
 structured, verified research report — completely automatically.
-
-**Example input:** `"AI Agents in Healthcare"`
-
-**Output:** A full research report with executive summary, major findings with source
-citations, technical analysis, industry impact, challenges, future outlook, and references.
 
 ---
 
@@ -98,16 +108,15 @@ User Query
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/your-username/research-copilot.git
-cd research-copilot
+git clone https://github.com/akashb1504/Research-Copilot.git
+cd Research-Copilot
 ```
 
 ### 2. Create a virtual environment
 
 ```bash
 python -m venv .venv
-.venv\Scripts\activate      # Windows
-# source .venv/bin/activate  # macOS / Linux
+.venv\Scripts\activate
 ```
 
 ### 3. Install dependencies
@@ -123,8 +132,6 @@ cp .env.example .env
 # Open .env and paste your GROQ_API_KEY
 ```
 
-Get a free Groq API key at: https://console.groq.com
-
 ### 5. Run the app
 
 ```bash
@@ -132,88 +139,3 @@ streamlit run app.py
 ```
 
 Open http://localhost:8501 in your browser.
-
----
-
-## ☁️ Deploy to Streamlit Cloud (Free)
-
-1. **Fork or push** this repo to your GitHub account (public repo)
-2. Go to [share.streamlit.io](https://share.streamlit.io) and sign in with GitHub
-3. Click **New app** → select your repo → set `app.py` as the entry point
-4. Open **Advanced settings → Secrets** and add:
-
-```toml
-GROQ_API_KEY = "your_groq_api_key_here"
-```
-
-5. Click **Deploy** — your app will be live in ~2 minutes
-
----
-
-## 📁 Project Structure
-
-```
-research-copilot/
-│
-├── app.py                    # Streamlit UI (main entry point)
-├── config.py                 # LLM configuration (Groq models)
-├── requirements.txt          # Python dependencies
-├── .env.example              # Environment variable template
-│
-├── agents/
-│   ├── planner_agent.py      # Topic → research plan
-│   ├── search_agent.py       # DuckDuckGo search agent
-│   ├── reader_agent.py       # URL scraping + summarisation
-│   ├── verifier_agent.py     # Cross-source fact verification
-│   ├── writer_agent.py       # Structured report generation
-│   ├── critic_agent.py       # Report quality evaluation
-│   └── revision_agent.py     # Report improvement
-│
-├── tools/
-│   ├── search_tool.py        # DuckDuckGo search LangChain tool
-│   └── scraper_tool.py       # BeautifulSoup scraper LangChain tool
-│
-├── pipeline/
-│   └── research_pipeline.py  # Full 7-stage pipeline orchestrator
-│
-├── models/
-│   └── state.py              # ResearchState dataclass (shared memory)
-│
-└── memory/
-    └── memory_manager.py     # In-session state management
-```
-
----
-
-## 🌱 Environment Variables
-
-| Variable | Required | Description |
-|---|---|---|
-| `GROQ_API_KEY` | ✅ Yes | Groq API key (free at console.groq.com) |
-
----
-
-## 🔮 Future Improvements
-
-- [ ] PDF and DOCX export
-- [ ] Persistent session history (database)
-- [ ] Custom research depth settings (fast / deep mode)
-- [ ] Multi-language report generation
-- [ ] Citation formatting (APA / MLA / IEEE)
-- [ ] Research comparison across multiple topics
-
----
-
-## 📄 License
-
-MIT License — free to use, modify, and deploy.
-
----
-
-## 👤 Author
-
-Built as a resume-quality GenAI engineering project demonstrating:
-- Multi-agent orchestration with LangChain
-- LLM integration with Groq (Llama 3.3 70B)
-- Agentic planning, tool use, and self-reflection
-- Production deployment on Streamlit Cloud
